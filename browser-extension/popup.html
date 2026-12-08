@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Screen Time Guard</title>
+<style>
+  body { font: 13px/1.5 "Microsoft JhengHei", sans-serif; width: 360px; margin: 10px; }
+  h1 { font-size: 15px; margin: 0 0 8px; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
+  td { padding: 3px 4px; border-bottom: 1px solid #eee; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .log { max-height: 260px; overflow-y: auto; font: 11px/1.4 Consolas, monospace; background: #f6f6f6; padding: 4px; }
+  button { margin: 4px 4px 8px 0; }
+  .note { color: #888; font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>今天的影片時間（測試版，只量不擋）</h1>
+  <table id="totals"></table>
+  <button id="copy">複製紀錄（給 Claude 分析）</button>
+  <span id="copied" class="note"></span>
+  <div class="note">最近的狀態變化（新的在上面）</div>
+  <div id="log" class="log"></div>
+  <script src="popup.js" type="module"></script>
+</body>
+</html>
