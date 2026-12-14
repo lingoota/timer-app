@@ -127,6 +127,20 @@
             headline.textContent = '休息時間';
         }
         btnMusic.classList.toggle('hidden', !snap.musicBreakAvailable);
+        // Class button only works near a lesson slot (:00 / :30) and twice a day.
+        const gate = snap.classGate;
+        if (gate && !gate.ok) {
+            btnClass.disabled = true;
+            if (gate.reason === 'limit') {
+                btnClass.textContent = '📘 今天的線上課已經上滿了';
+            } else {
+                const d = new Date(gate.opensAt);
+                btnClass.textContent = `📘 線上課（${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 起可以按）`;
+            }
+        } else {
+            btnClass.disabled = false;
+            btnClass.textContent = '📘 線上課';
+        }
         if (snap.wrapupAvailable) {
             btnWrapup.classList.remove('hidden');
             btnWrapup.textContent = `⏳ 收尾 5 分鐘（${mmss(snap.wrapupOfferRemainingSec)} 內可以按）`;

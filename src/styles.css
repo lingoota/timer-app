@@ -1885,6 +1885,13 @@ body {
     background: rgba(80, 160, 255, 0.4);
 }
 
+/* Class button outside a lesson slot / over the daily limit */
+.class-mode-btn:disabled,
+.reminder-snooze-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
 .class-mode-btn.in-class {
     background: rgba(80, 160, 255, 0.55);
 }

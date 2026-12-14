@@ -30,17 +30,38 @@ document.addEventListener('DOMContentLoaded', function() {
         renderStatusLine(snap);
     });
 
+    // Why the class button does nothing right now (lesson slots, daily limit), or null.
+    function classGateText(gate) {
+        if (!gate || gate.ok) return null;
+        if (gate.reason === 'limit') return '📘 今天的線上課已經上滿了';
+        const d = new Date(gate.opensAt);
+        const t = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return `📘 線上課（${t} 起可以按）`;
+    }
+    window.appClassGateText = classGateText;
+
     function renderClassButton(snap) {
         if (!classBtn) return;
         const isChild = snap && snap.active;
         classBtn.parentElement.style.display = isChild ? '' : 'none';
         if (!isChild) return;
+        const blocked = snap.mode !== 'class' ? classGateText(snap.classGate) : null;
+        classBtn.disabled = !!blocked;
         if (snap.mode === 'class') {
             classBtn.textContent = `📘 結束線上課（剩 ${mmss(Math.ceil((snap.classEndAt - snap.now) / 1000))}）`;
             classBtn.classList.add('in-class');
+        } else if (blocked) {
+            confirmPending = false;
+            classBtn.textContent = blocked;
+            classBtn.classList.remove('in-class');
         } else if (!confirmPending) {
             classBtn.textContent = '📘 線上課';
             classBtn.classList.remove('in-class');
+        }
+        const reminderClassBtn = document.getElementById('reminder-class');
+        if (reminderClassBtn) {
+            reminderClassBtn.disabled = !!blocked;
+            reminderClassBtn.textContent = blocked || '📘 我要上線上課';
         }
     }
 
@@ -55,6 +76,10 @@ document.addEventListener('DOMContentLoaded', function() {
             text = `🎧 設定音樂中，${snap.musicBreakRemainingSec} 秒後回到休息畫面（休息還有 ${mmss(snap.restRemainingSec)}）`;
         } else if (snap.mode === 'rest') {
             text = `😴 休息中，還有 ${mmss(snap.restRemainingSec)}`;
+        } else if (snap.mode === 'class' && snap.classVerifyFailing) {
+            const f = snap.classVerifyFailing;
+            const what = f.why === 'no-mic' ? '沒偵測到瀏覽器在用麥克風' : f.why === 'not-browser' ? '最前面的視窗不是上課的瀏覽器' : '最前面的頁面不是 Engoo';
+            text = `⚠️ ${what}，再 ${Math.max(0, f.limitSec - f.sinceSec)} 秒會結束線上課`;
         } else if (snap.mode === 'class') {
             text = '📘 線上課中：不計時、不提醒，下課後休息 5 分鐘';
         } else if (snap.mode === 'wrapup') {

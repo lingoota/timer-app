@@ -100,6 +100,14 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (r.flags && r.flags.includes('started-during-rest')) notes.push('休息中開始');
                 if (r.flags && r.flags.includes('switched-from-timer')) notes.push('從計時切換');
                 if (r.flags && r.flags.includes('chained')) notes.push('接續上一段');
+                if (r.flags && r.flags.includes('verify-failed')) {
+                    icon = '🚫';
+                    cls = 'log-gap';
+                    if (r.flags.includes('no-mic')) notes.push('瀏覽器沒在用麥克風');
+                    if (r.flags.includes('not-browser')) notes.push('前景不是瀏覽器');
+                    if (r.flags.includes('not-engoo')) notes.push('前景不是 Engoo');
+                    notes.push('算進使用時間');
+                }
                 break;
             case 'event':
                 if (r.flags && r.flags.includes('app-gap')) {
@@ -110,6 +118,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 } else if (r.flags && r.flags.includes('identity-change')) {
                     icon = '⚠️';
                     cls = 'log-gap';
+                } else if (r.flags && r.flags.includes('class-start')) {
+                    icon = '📘';
+                    if (r.flags.includes('started-during-rest')) notes.push('休息中開始');
                 } else {
                     icon = '🔄';
                 }
@@ -130,7 +141,9 @@ document.addEventListener('DOMContentLoaded', function() {
         const untimed = rows.filter(r => r.kind === 'untimed' && r.counted !== false);
         const overtime = rows.filter(r => r.kind === 'overtime');
         const wrapup = rows.filter(r => r.kind === 'wrapup');
-        const cls = rows.filter(r => r.kind === 'class');
+        // Failed classes are ordinary use (counted); list them apart from real lessons.
+        const cls = rows.filter(r => r.kind === 'class' && r.counted === false);
+        const fakeCls = rows.filter(r => r.kind === 'class' && r.counted !== false);
         const gaps = rows.filter(r => r.kind === 'event' && r.flags && r.flags.includes('app-gap'));
         const identitySwitches = rows.filter(r => r.kind === 'event' && r.flags && r.flags.includes('identity-change'));
         const snoozes = untimed.reduce((a, r) => a + (r.snoozes || 0), 0);
@@ -143,6 +156,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (snoozes) parts.push(`💤 稍後提醒 ${snoozes} 次`);
         const musicBreaks = rows.filter(r => r.kind === 'music');
         if (musicBreaks.length) parts.push(`🎧 休息中設定音樂 ${musicBreaks.length} 次`);
+        if (fakeCls.length) parts.push(`<span class="sum-warn">🚫 線上課未通過驗證 ${fakeCls.length} 次 ${fmtDuration(sum(fakeCls))}（已算進總計）</span>`);
         if (cls.length) parts.push(`<span class="sum-class">📘 線上課 ${cls.length} 段 ${fmtDuration(sum(cls))}（不算總計）</span>`);
         if (gaps.length) parts.push(`<span class="sum-warn">⚠️ 計時程式沒執行 ${gaps.length} 次</span>`);
         if (identitySwitches.length) parts.push(`<span class="sum-warn">⚠️ 切換身份 ${identitySwitches.length} 次</span>`);

@@ -1287,6 +1287,7 @@ function setupGuard() {
       return sec === null ? powerMonitor.getSystemIdleTime() : sec;
     },
     getVideoActive: () => displayProbe.isVideoActive(),
+    getClassSignals: () => displayProbe.getClassSignals(),
     getTimerInfo: () => ({
       active: timerState.isRunning,
       paused: timerState.isPaused,
