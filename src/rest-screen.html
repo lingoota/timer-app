@@ -50,6 +50,9 @@
             position: fixed; right: 24px; top: 24px; display: flex; gap: 8px;
         }
         .slide-controls button { padding: 8px 14px; font-size: 15px; }
+        .update-box { position: fixed; left: 24px; top: 24px; }
+        .update-box button { padding: 8px 16px; font-size: 15px; background: rgba(160, 120, 255, 0.35); border-color: rgba(160, 120, 255, 0.8); }
+        .update-box button:disabled { cursor: default; opacity: 0.85; }
     </style>
 </head>
 <body>
@@ -60,6 +63,11 @@
     <div id="slide-controls" class="slide-controls hidden">
         <button id="slide-pause" title="暫停輪播">⏸</button>
         <button id="slide-next" title="下一張">⏭</button>
+    </div>
+
+    <!-- Shown only when a newer version exists; one press downloads and installs it. -->
+    <div id="update-box" class="update-box hidden">
+        <button id="btn-update"></button>
     </div>
 
     <div class="panel">

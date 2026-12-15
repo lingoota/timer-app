@@ -8,6 +8,7 @@ const { RestWindows } = require('./lib/rest-window');
 const watchdog = require('./lib/watchdog');
 const { DisplayProbe } = require('./lib/display-probe');
 const music = require('./lib/music');
+const { UpdateManager } = require('./lib/updater');
 
 // 禁用硬體加速以避免 WSL 環境的 GPU 錯誤
 // 只有在 app 可用時才呼叫
@@ -29,6 +30,8 @@ let miniWindow = null; // 迷你視窗
 let isMinimized = false;
 let tray = null;
 let forceQuit = false;
+let updater = null;
+let installingUpdate = false;
 
 // 用戶身份：'user1' | 'user2' | 'parent'
 let currentUserIdentity = null;
@@ -633,55 +636,6 @@ function registerGlobalShortcuts() {
   console.log('全局快捷鍵已註冊');
 }
 
-// 初始化自動更新器（在 app ready 之後）
-function setupAutoUpdater() {
-  const { autoUpdater } = require('electron-updater');
-
-  // 設定自動更新器
-  autoUpdater.autoDownload = false; // 不自動下載，讓使用者確認
-  autoUpdater.autoInstallOnAppQuit = true; // 應用程式關閉時自動安裝
-
-  // 自動更新事件監聽
-  autoUpdater.on('checking-for-update', () => {
-    console.log('🔍 正在檢查更新...');
-  });
-
-  autoUpdater.on('update-available', (info) => {
-    console.log('✅ 發現新版本:', info.version);
-    if (mainWindow) {
-      mainWindow.webContents.send('update-available', info);
-    }
-  });
-
-  autoUpdater.on('update-not-available', (info) => {
-    console.log('✅ 目前已是最新版本:', info.version);
-  });
-
-  autoUpdater.on('error', (err) => {
-    console.error('❌ 自動更新錯誤:', err);
-  });
-
-  autoUpdater.on('download-progress', (progressObj) => {
-    const message = `下載進度: ${Math.round(progressObj.percent)}%`;
-    console.log(message);
-    if (mainWindow) {
-      mainWindow.webContents.send('download-progress', progressObj);
-    }
-  });
-
-  autoUpdater.on('update-downloaded', (info) => {
-    console.log('✅ 更新已下載完成:', info.version);
-    if (mainWindow) {
-      mainWindow.webContents.send('update-downloaded', info);
-    }
-  });
-
-  // 不再自動檢查更新,改由使用者手動點擊「檢查更新」按鈕
-  console.log('✅ 自動更新系統已初始化,等待使用者手動檢查更新');
-
-  return autoUpdater;
-}
-
 // 單一實例鎖定：防止重複開啟
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) {
@@ -712,19 +666,27 @@ app.whenReady().then(() => {
   guard.resumeUi();
   syncWatchdog(guard.state.identity);
 
-  // 初始化自動更新器
-  const autoUpdater = setupAutoUpdater();
+  updater = new UpdateManager({
+    getMainWindow: () => mainWindow,
+    onStatus: (st) => restWindows.sendUpdate(st),
+    getInstallContext: () => ({
+      safe: guard ? guard.safeToRestart() : true,
+      resting: guard ? guard.restActive() : false,
+      // Same idle source as the guard (gamepad-aware); a video playing also counts as use.
+      idleSec: guard && guard.hooks.getVideoActive() ? 0
+        : (guard ? guard.hooks.getIdleSec() : powerMonitor.getSystemIdleTime()),
+    }),
+    beforeInstall: () => {
+      // The rest overlay and the main window both veto close; let them go for the installer.
+      installingUpdate = true;
+      forceQuit = true;
+      if (guard) guard.markExit('update');
+      restWindows.hide();
+    },
+  }).init();
 
-  // 將 autoUpdater 設為全域變數，供 IPC handler 使用
-  global.autoUpdater = autoUpdater;
-
-  // 啟動後延遲 5 秒自動檢查更新（避免影響啟動速度）
-  setTimeout(() => {
-    if (global.autoUpdater) {
-      console.log('啟動自動檢查更新...');
-      global.autoUpdater.checkForUpdates();
-    }
-  }, 5000);
+  // Check 5 s after start (not during startup), then hourly inside UpdateManager.
+  setTimeout(() => updater.check(), 5000);
 });
 
 // 當所有窗口關閉時的處理
@@ -1099,25 +1061,15 @@ function setupIpcHandlers() {
 
   // 處理自動更新相關的 IPC 事件
   ipcMain.on('download-update', () => {
-    console.log('開始下載更新...');
-    if (global.autoUpdater) {
-      global.autoUpdater.downloadUpdate();
-    }
+    if (updater) updater.download();
   });
 
   ipcMain.on('quit-and-install', () => {
-    console.log('退出並安裝更新...');
-    if (guard) guard.markExit('update');
-    if (global.autoUpdater) {
-      global.autoUpdater.quitAndInstall();
-    }
+    if (updater) updater.install();
   });
 
   ipcMain.on('check-for-updates', () => {
-    console.log('手動檢查更新...');
-    if (global.autoUpdater) {
-      global.autoUpdater.checkForUpdates();
-    }
+    if (updater) updater.check();
   });
 
   // === 開機自啟動 + 閒置偵測 IPC ===
@@ -1184,6 +1136,7 @@ function setupIpcHandlers() {
     else if (action === 'media-pause') mediaController.send('pause');
     else if (action === 'media-next') mediaController.send('next');
     else if (action === 'media-prev') mediaController.send('prev');
+    else if (action === 'update' && updater) updater.downloadAndInstall();
   });
 
   // Rest overlay slideshow: list image files in the folder the kid picked.
@@ -1288,6 +1241,7 @@ function setupGuard() {
     },
     getVideoActive: () => displayProbe.isVideoActive(),
     getClassSignals: () => displayProbe.getClassSignals(),
+    appVersion: () => app.getVersion(),
     getTimerInfo: () => ({
       active: timerState.isRunning,
       paused: timerState.isPaused,
@@ -1303,7 +1257,14 @@ function setupGuard() {
     onRestChanged: (ms) => sendToMain('guard-rest-sync', ms),
     onRestEnded: () => sendToMain('guard-rest-ended'),
     showRest: () => {
+      if (installingUpdate) return;
       restWindows.show();
+      // A kid just finished: the parent is likely nearby, so look for an update now.
+      if (updater) {
+        updater.checkThrottled();
+        // Deferred: let the guard finish this tick and save the rest end before we quit.
+        setTimeout(() => updater.tryAutoInstall(), 3000);
+      }
       mediaController.start();
     },
     hideRest: () => {

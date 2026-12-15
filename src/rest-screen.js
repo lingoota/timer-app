@@ -172,5 +172,37 @@
         nowPlaying.classList.remove('hidden');
     });
 
+    // ---------- app update (lib/updater.js) ----------
+    // Installing restarts the app; the rest countdown is persisted and comes back.
+    const updateBox = el('update-box');
+    const btnUpdate = el('btn-update');
+    window.api.on('rest-update', (st) => {
+        const show = st && ['available', 'downloading', 'downloaded', 'error'].includes(st.state);
+        updateBox.classList.toggle('hidden', !show);
+        if (!show) return;
+        const v = st.version ? ` ${st.version}` : '';
+        if (st.state === 'downloading') {
+            btnUpdate.disabled = true;
+            btnUpdate.textContent = `⬇️ 下載新版本中 ${st.percent || 0}%${st.installing ? '（完成後會自動重開）' : ''}`;
+        } else if (st.state === 'downloaded' && !st.installing) {
+            btnUpdate.disabled = false;
+            btnUpdate.textContent = `✅ 新版本${v}已下載，按這裡安裝（程式會自動重開）`;
+        } else if (st.state === 'downloaded') {
+            btnUpdate.disabled = true;
+            btnUpdate.textContent = '🔄 安裝中，程式會自動重開…';
+        } else if (st.state === 'error') {
+            btnUpdate.disabled = false;
+            btnUpdate.textContent = '⚠️ 更新失敗，按這裡再試一次';
+        } else {
+            btnUpdate.disabled = false;
+            btnUpdate.textContent = `⬆️ 有新版本${v}，按這裡更新`;
+        }
+    });
+    btnUpdate.addEventListener('click', () => {
+        btnUpdate.disabled = true;
+        btnUpdate.textContent = '⬇️ 準備下載…';
+        window.api.send('rest-action', 'update');
+    });
+
     setupBackground();
 })();

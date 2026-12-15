@@ -123,6 +123,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (r.flags.includes('started-during-rest')) notes.push('休息中開始');
                 } else {
                     icon = '🔄';
+                    if (r.detail && r.detail.version) notes.push(`v${r.detail.version}`);
+                    if (r.flags && r.flags.includes('after-update')) notes.push('更新後重開');
                 }
                 break;
         }
