@@ -153,6 +153,30 @@ document.addEventListener('DOMContentLoaded', function() {
 
     window.api.on('guard-rest-ended', () => toast('休息時間結束，可以重新計時了！'));
 
+    // ---------- browser extension totals (lib/ext-bridge.js) ----------
+    // Reports arrive every minute per browser; upload a day's numbers when they changed,
+    // at most every WEB_WRITE_MS, so a day of watching costs ~100 writes, not 1400.
+    const WEB_WRITE_MS = 5 * 60 * 1000;
+    const webWritten = {}; // `${browser}|${date}` -> { json, at }
+    window.api.on('ext-report', (report) => {
+        const userId = USER_IDS[identity()];
+        if (!userId || !window.writeWebUsage || !report) return;
+        const now = Date.now();
+        for (const [date, totals] of Object.entries(report.days || {})) {
+            const key = `${report.browser}|${date}`;
+            const data = { ...totals, extVersion: report.extVersion, diskVersion: report.diskVersion };
+            const json = JSON.stringify(data);
+            const last = webWritten[key];
+            if (last && (last.json === json || now - last.at < WEB_WRITE_MS)) continue;
+            webWritten[key] = { json, at: now };
+            window.writeWebUsage(userId, date, report.browser, data)
+                .catch((e) => {
+                    console.error('web usage upload failed:', e);
+                    delete webWritten[key]; // retry on the next report
+                });
+        }
+    });
+
     async function pullRemoteRest() {
         const userId = USER_IDS[identity()];
         if (!userId || !window.getRestEndAt) return;

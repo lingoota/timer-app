@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Screen Time Guard",
-  "version": "0.1.0",
-  "description": "Measures YouTube / Instagram video watching time (phase 1: measure only).",
-  "permissions": ["storage"],
+  "version": "0.2.0",
+  "description": "Measures YouTube / Instagram video watching time (measure only; reports totals to the timer app).",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"

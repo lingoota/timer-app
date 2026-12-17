@@ -18,7 +18,12 @@ function hhmmss(t) {
 }
 
 async function render() {
-  const { days = {}, log = [] } = await chrome.storage.local.get(['days', 'log']);
+  const { days = {}, log = [], bridge = {} } = await chrome.storage.local.get(['days', 'log', 'bridge']);
+  // Link to the timer app: OK when a report got through in the last 3 minutes.
+  const linked = bridge.lastOkAt && Date.now() - bridge.lastOkAt < 3 * 60 * 1000;
+  document.getElementById('bridge').textContent = linked
+    ? `✅ 已連上計時程式（v${chrome.runtime.getManifest().version}）`
+    : `⚠️ 還沒連上計時程式${bridge.lastTryAt ? '（計時程式有開嗎？）' : '（約 1 分鐘內會試）'}`;
   const day = days[dateKey(Date.now())] || emptyDay(dateKey(Date.now()));
   document.getElementById('totals').innerHTML = ROWS.map(([k, label, limit]) =>
     `<tr><td>${label}</td><td class="num">${fmt(day.ms[k])}</td><td class="num">${limit ? `/ ${limit} 分` : ''}</td></tr>`

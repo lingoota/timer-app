@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, screen, ipcMain, Tray, globalShortcut, powerMonitor, powerSaveBlocker, dialog } = require('electron');
+const { app, BrowserWindow, Menu, screen, ipcMain, Tray, globalShortcut, powerMonitor, powerSaveBlocker, dialog, clipboard, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -9,6 +9,15 @@ const watchdog = require('./lib/watchdog');
 const { DisplayProbe } = require('./lib/display-probe');
 const music = require('./lib/music');
 const { UpdateManager } = require('./lib/updater');
+const { ExtBridge } = require('./lib/ext-bridge');
+
+// Browser extension folder. Packaged: copied by build.extraResources, outside app.asar so
+// Chrome can load it, and replaced on every auto-update (that is how the extension updates).
+function extensionDir() {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'browser-extension')
+    : path.join(__dirname, 'browser-extension');
+}
 
 // 禁用硬體加速以避免 WSL 環境的 GPU 錯誤
 // 只有在 app 可用時才呼叫
@@ -31,6 +40,7 @@ let isMinimized = false;
 let tray = null;
 let forceQuit = false;
 let updater = null;
+let extBridge = null;
 let installingUpdate = false;
 
 // 用戶身份：'user1' | 'user2' | 'parent'
@@ -427,6 +437,16 @@ function createTray() {
       click: () => toggleMiniOverlay()
     },
     {
+      // Parent installs the extension once with Chrome's "Load unpacked": this opens the
+      // folder and puts its path on the clipboard to paste into the folder picker.
+      label: '瀏覽器擴充功能資料夾（路徑已複製）',
+      click: () => {
+        const dir = extensionDir();
+        clipboard.writeText(dir);
+        shell.openPath(dir);
+      }
+    },
+    {
       label: '退出',
       click: () => {
         console.log('托盤菜單：強制退出應用程式');
@@ -687,6 +707,13 @@ app.whenReady().then(() => {
 
   // Check 5 s after start (not during startup), then hourly inside UpdateManager.
   setTimeout(() => updater.check(), 5000);
+
+  extBridge = new ExtBridge({
+    appVersion: () => app.getVersion(),
+    // Kid PCs only; the renderer uploads it (guard-client.js -> writeWebUsage).
+    onReport: (report) => { if (guard && guard.isChild()) sendToMain('ext-report', report); },
+  });
+  extBridge.start();
 });
 
 // 當所有窗口關閉時的處理
@@ -715,6 +742,7 @@ app.on('before-quit', () => {
 
 // 清理全局快捷鍵
 app.on('will-quit', () => {
+  if (extBridge) extBridge.stop();
   displayProbe.stop();
   mediaController.stop();
   globalShortcut.unregisterAll();

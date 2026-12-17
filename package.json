@@ -1,6 +1,6 @@
 {
   "name": "time-calculator",
-  "version": "2.0.0-beta.34",
+  "version": "2.0.0-beta.35",
   "description": "電腦使用時間追蹤應用程式",
   "main": "main.js",
   "scripts": {
@@ -29,6 +29,12 @@
     "directories": {
       "output": "dist"
     },
+    "extraResources": [
+      {
+        "from": "browser-extension",
+        "to": "browser-extension"
+      }
+    ],
     "files": [
       "main.js",
       "lib/**/*",

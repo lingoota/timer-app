@@ -303,6 +303,19 @@ async function writeGuardRecord(record) {
 }
 
 /**
+ * Browser extension totals (seconds) for one day and browser, merged into the day's
+ * activity doc as web.<browser>. Not counted in totalTime: the timer app already counts
+ * screen use; this is for comparing, and later for the YT / IG quota.
+ */
+async function writeWebUsage(userId, date, browser, data) {
+    const { db, functions } = await waitForFirebase();
+    const { doc, setDoc, serverTimestamp } = functions;
+    await setDoc(doc(db, 'users', userId, 'activities', date), {
+        web: { [browser]: { ...data, at: serverTimestamp() } },
+    }, { merge: true });
+}
+
+/**
  * Rest end time mirrored to Firebase so deleting the local guard file does not end a rest.
  */
 async function setRestEndAt(userId, restEndAt) {
@@ -540,6 +553,7 @@ window.getHistoryStats = getHistoryStats;
 window.updateLiveTimerStatus = updateLiveTimerStatus;
 window.getLiveTimerStatus = getLiveTimerStatus;
 window.writeGuardRecord = writeGuardRecord;
+window.writeWebUsage = writeWebUsage;
 window.setRestEndAt = setRestEndAt;
 window.getRestEndAt = getRestEndAt;
 window.isTimedRecord = isTimedRecord;
