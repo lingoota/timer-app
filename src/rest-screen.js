@@ -13,6 +13,7 @@
     const countdown = el('countdown');
     const sub = el('sub');
     const btnWrapup = el('btn-wrapup');
+    const btnResume = el('btn-resume');
     const btnClass = el('btn-class');
     const btnScreenOff = el('btn-screen-off');
     const btnMusic = el('btn-music');
@@ -118,6 +119,15 @@
     window.api.on('rest-state', (snap) => {
         if (!snap) return;
         countdown.textContent = mmss(snap.restRemainingSec);
+        btnResume.classList.toggle('hidden', !snap.restDone);
+        countdown.classList.toggle('hidden', !!snap.restDone);
+        if (snap.restDone) {
+            headline.textContent = '✅ 休息結束了';
+            sub.textContent = '要用電腦的時候，按下面的按鈕就可以繼續';
+            btnWrapup.classList.add('hidden');
+            btnMusic.classList.add('hidden');
+            return;
+        }
         if (snap.justCompleted) {
             headline.textContent = '⏰ 時間到！';
             chime();
@@ -152,6 +162,12 @@
     });
 
     btnWrapup.addEventListener('click', () => window.api.send('rest-action', 'wrapup'));
+    // Mouse clicks only (e.detail = click count, 0 for Enter / Space on a focused button),
+    // so keys pressed by someone walking past cannot unlock it.
+    btnResume.addEventListener('click', (e) => {
+        if (!e.detail) return;
+        window.api.send('rest-action', 'resume');
+    });
     btnClass.addEventListener('click', () => window.api.send('rest-action', 'class'));
     btnScreenOff.addEventListener('click', () => window.api.send('rest-action', 'screen-off'));
     btnMusic.addEventListener('click', () => window.api.send('rest-action', 'music'));

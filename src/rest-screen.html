@@ -40,6 +40,11 @@
         .btn-wrapup { background: rgba(255, 179, 71, 0.35); border-color: rgba(255, 179, 71, 0.8); }
         .btn-class { background: rgba(80, 160, 255, 0.35); border-color: rgba(80, 160, 255, 0.8); }
         .btn-class:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-resume {
+            font-size: 30px; font-weight: 700; padding: 18px 48px; margin: 6px 0 18px;
+            background: rgba(80, 200, 120, 0.55); border: 2px solid rgba(120, 230, 150, 0.95);
+        }
+        .btn-resume:hover { background: rgba(80, 200, 120, 0.8); }
         .music-row { margin-top: 12px; }
         .now-playing { margin-top: 14px; font-size: 15px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .music-tip { margin-top: 10px; font-size: 13px; opacity: 0.65; }
@@ -74,6 +79,7 @@
         <div id="headline" class="headline">休息時間</div>
         <div id="countdown" class="countdown">--:--</div>
         <div id="sub" class="sub">讓眼睛休息一下，倒數結束就可以再開始計時</div>
+        <button id="btn-resume" class="btn-resume hidden">✅ 休息結束－繼續使用</button>
         <div class="buttons">
             <button id="btn-wrapup" class="btn-wrapup hidden">⏳ 收尾 5 分鐘</button>
             <button id="btn-class" class="btn-class">📘 線上課</button>

@@ -249,7 +249,9 @@ document.addEventListener('DOMContentLoaded', function() {
 
         let blockedText = null;
         if (guard && !state.isPaused) {
-            if (guard.mode === 'rest') {
+            if (guard.mode === 'rest' && guard.restDone) {
+                blockedText = '請先按休息畫面的「繼續使用」';
+            } else if (guard.mode === 'rest') {
                 const totalSec = guard.restRemainingSec;
                 const min = Math.floor(totalSec / 60);
                 const sec = totalSec % 60;

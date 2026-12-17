@@ -74,6 +74,8 @@ document.addEventListener('DOMContentLoaded', function() {
         let text = '';
         if (snap.mode === 'rest' && snap.musicBreakRemainingSec > 0) {
             text = `🎧 設定音樂中，${snap.musicBreakRemainingSec} 秒後回到休息畫面（休息還有 ${mmss(snap.restRemainingSec)}）`;
+        } else if (snap.mode === 'rest' && snap.restDone) {
+            text = '✅ 休息結束，按休息畫面上的「繼續使用」就可以開始';
         } else if (snap.mode === 'rest') {
             text = `😴 休息中，還有 ${mmss(snap.restRemainingSec)}`;
         } else if (snap.mode === 'class' && snap.classVerifyFailing) {

@@ -671,7 +671,7 @@ app.whenReady().then(() => {
     onStatus: (st) => restWindows.sendUpdate(st),
     getInstallContext: () => ({
       safe: guard ? guard.safeToRestart() : true,
-      resting: guard ? guard.restActive() : false,
+      resting: guard ? guard.restScreenUp() : false,
       // Same idle source as the guard (gamepad-aware); a video playing also counts as use.
       idleSec: guard && guard.hooks.getVideoActive() ? 0
         : (guard ? guard.hooks.getIdleSec() : powerMonitor.getSystemIdleTime()),
@@ -1137,6 +1137,7 @@ function setupIpcHandlers() {
     else if (action === 'media-next') mediaController.send('next');
     else if (action === 'media-prev') mediaController.send('prev');
     else if (action === 'update' && updater) updater.downloadAndInstall();
+    else if (action === 'resume') guard.resumeFromRest();
   });
 
   // Rest overlay slideshow: list image files in the folder the kid picked.
