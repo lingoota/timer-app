@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>家長</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            width: 100%; height: 100%; overflow: hidden;
+            font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+            background: #1b2430; color: #fff; user-select: none;
+        }
+        body { padding: 26px 30px; display: flex; flex-direction: column; gap: 12px; border: 1px solid #3a4a5e; }
+        h1 { font-size: 20px; }
+        .hint { font-size: 14px; opacity: 0.75; line-height: 1.5; }
+        input {
+            font: inherit; font-size: 17px; width: 100%; padding: 9px 12px;
+            border-radius: 8px; border: 1px solid #4a5d75; background: #0f1620; color: #fff;
+        }
+        .msg { min-height: 20px; font-size: 14px; color: #ffb4a0; }
+        .msg.ok { color: #9be7a8; }
+        .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: auto; }
+        button {
+            font: inherit; font-size: 16px; color: #fff; cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.35); border-radius: 999px;
+            padding: 8px 20px; background: rgba(255,255,255,0.12);
+        }
+        button.primary { background: rgba(80, 160, 255, 0.45); border-color: rgba(80, 160, 255, 0.9); }
+        button:disabled { opacity: 0.5; cursor: default; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <h1 id="title">🔧 家長維修模式</h1>
+    <div id="hint" class="hint"></div>
+    <input id="pw-old" type="password" placeholder="目前的家長密碼" autocomplete="off">
+    <input id="pw-new" type="password" placeholder="新密碼" autocomplete="off">
+    <input id="pw-new2" type="password" placeholder="再輸入一次新密碼" autocomplete="off">
+    <div id="msg" class="msg"></div>
+    <div class="row">
+        <button id="btn-cancel">取消</button>
+        <button id="btn-ok" class="primary">確定</button>
+    </div>
+    <script src="parent-dialog.js"></script>
+</body>
+</html>

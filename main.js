@@ -10,6 +10,7 @@ const { DisplayProbe } = require('./lib/display-probe');
 const music = require('./lib/music');
 const { UpdateManager } = require('./lib/updater');
 const { ExtBridge } = require('./lib/ext-bridge');
+const { Maintenance } = require('./lib/maintenance');
 
 // Browser extension folder. Packaged: copied by build.extraResources, outside app.asar so
 // Chrome can load it, and replaced on every auto-update (that is how the extension updates).
@@ -41,6 +42,7 @@ let tray = null;
 let forceQuit = false;
 let updater = null;
 let extBridge = null;
+let maintenance = null; // parent maintenance mode (password dialog + tray entries)
 let installingUpdate = false;
 
 // 用戶身份：'user1' | 'user2' | 'parent'
@@ -54,6 +56,7 @@ const displayProbe = new DisplayProbe(); // "a video is visibly playing" signal 
 // Music controls on the rest overlay; the helper only runs while the overlay is up.
 const mediaController = new music.MediaController((info) => restWindows.sendMedia(info));
 let guard = null;
+let lastTrayMaint = null;
 
 // === 主進程計時器（source of truth，不被 Chromium 節流） ===
 let timerState = {
@@ -414,7 +417,15 @@ function createTray() {
   // 設置托盤工具提示
   tray.setToolTip('電腦使用時間追蹤器');
   
-  // 創建托盤菜單
+  rebuildTrayMenu();
+
+  // 雙擊托盤圖標顯示窗口
+  bindTrayDoubleClick();
+}
+
+// Rebuilt when maintenance starts / ends, so the 🔧 entry shows the right action.
+function rebuildTrayMenu() {
+  if (!tray) return;
   const contextMenu = Menu.buildFromTemplate([
     {
       label: '顯示主窗口',
@@ -446,6 +457,9 @@ function createTray() {
         shell.openPath(dir);
       }
     },
+    { type: 'separator' },
+    ...(maintenance ? maintenance.trayItems() : []),
+    { type: 'separator' },
     {
       label: '退出',
       click: () => {
@@ -457,8 +471,9 @@ function createTray() {
   ]);
   
   tray.setContextMenu(contextMenu);
-  
-  // 雙擊托盤圖標顯示窗口
+}
+
+function bindTrayDoubleClick() {
   tray.on('double-click', () => {
     // 如果在迷你模式，優先顯示迷你視窗
     if (isMinimized && miniWindow && !miniWindow.isDestroyed()) {
@@ -679,6 +694,15 @@ app.whenReady().then(() => {
   // A duplicate instance (e.g. launched by the watchdog) must not touch the guard file.
   if (!gotTheLock) return;
   setupGuard();
+  maintenance = new Maintenance({
+    appRoot: __dirname,
+    userDataPath: app.getPath('userData'),
+    getGuard: () => guard,
+    restWindows,
+    sendToMain,
+    onChange: () => rebuildTrayMenu(),
+  });
+  maintenance.init();
   setupIpcHandlers();
   createWindow();
   createTray();
@@ -1118,6 +1142,7 @@ function setupIpcHandlers() {
     guard.setIdentity(identity);
     guard.refreshRestScreen();
     syncWatchdog(identity);
+    rebuildTrayMenu(); // 🔧 entry is for kid identities only
   });
 
   // 使用者點「稍後提醒」（每輪最多 2 次，由 guard 把關）
@@ -1166,6 +1191,7 @@ function setupIpcHandlers() {
     else if (action === 'media-prev') mediaController.send('prev');
     else if (action === 'update' && updater) updater.downloadAndInstall();
     else if (action === 'resume') guard.resumeFromRest();
+    else if (action === 'parent' && maintenance) maintenance.open('unlock');
   });
 
   // Rest overlay slideshow: list image files in the folder the kid picked.
@@ -1278,7 +1304,16 @@ function setupGuard() {
     }),
     getTimerElapsedSec: () => Math.max(0, timerState.totalDuration - timerState.remainingSec),
     forceStopTimer: (reason) => forceStopTimer(reason),
+    // Maintenance pauses a running session; returns whether it did.
+    pauseTimer: () => {
+      if (!timerState.isRunning || timerState.isPaused) return false;
+      pauseMainTimer();
+      return true;
+    },
     onState: (snap) => {
+      // Tray entry follows maintenance (also when it ends by itself after 30 min).
+      const m = snap.maintEndAt || null;
+      if (m !== lastTrayMaint) { lastTrayMaint = m; rebuildTrayMenu(); }
       sendToMain('guard-state', snap);
       restWindows.send(snap);
     },

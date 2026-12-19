@@ -341,6 +341,23 @@ async function getRestEndAt(userId) {
 }
 
 /**
+ * Parent password record (salted hash only, see lib/parent-lock.js), shared by both PCs.
+ * Lives on users/pinyu because the Firestore rules reject new collections (probed 2026-12-19).
+ */
+const PARENT_LOCK_DOC = ['users', 'pinyu'];
+async function getParentLock() {
+    const { db, functions } = await waitForFirebase();
+    const { doc, getDoc } = functions;
+    const snap = await getDoc(doc(db, ...PARENT_LOCK_DOC));
+    return snap.exists() ? (snap.data().parentLock || null) : null;
+}
+async function setParentLock(record) {
+    const { db, functions } = await waitForFirebase();
+    const { doc, setDoc } = functions;
+    await setDoc(doc(db, ...PARENT_LOCK_DOC), { parentLock: record }, { merge: true });
+}
+
+/**
  * 取得今天的活動記錄
  */
 async function getTodayActivities(userId) {
@@ -556,5 +573,7 @@ window.writeGuardRecord = writeGuardRecord;
 window.writeWebUsage = writeWebUsage;
 window.setRestEndAt = setRestEndAt;
 window.getRestEndAt = getRestEndAt;
+window.getParentLock = getParentLock;
+window.setParentLock = setParentLock;
 window.isTimedRecord = isTimedRecord;
 window.firebaseStaleMs = firebaseStaleMs;

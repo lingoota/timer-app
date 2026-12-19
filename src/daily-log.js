@@ -118,6 +118,18 @@ document.addEventListener('DOMContentLoaded', function() {
                 } else if (r.flags && r.flags.includes('identity-change')) {
                     icon = '⚠️';
                     cls = 'log-gap';
+                } else if (r.flags && r.flags.includes('maintenance')) {
+                    icon = '🔧';
+                    if (r.duration) notes.push(fmtDuration(r.duration));
+                    if (r.detail && typeof r.detail.restLeftSec === 'number') {
+                        notes.push(r.detail.restLeftSec > 0 ? `休息還剩 ${fmtDuration(r.detail.restLeftSec)} 被略過` : '休息已結束');
+                    }
+                    if (r.endReason === 'auto') notes.push('30 分鐘自動結束');
+                } else if (r.flags && r.flags.includes('parent-password-fail')) {
+                    icon = '⚠️';
+                    cls = 'log-gap';
+                } else if (r.flags && r.flags.includes('parent-password')) {
+                    icon = '🔑';
                 } else if (r.flags && r.flags.includes('class-start')) {
                     icon = '📘';
                     if (r.flags.includes('started-during-rest')) notes.push('休息中開始');

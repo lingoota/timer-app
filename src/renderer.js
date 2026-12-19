@@ -260,6 +260,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 blockedText = '線上課中';
             } else if (guard.mode === 'wrapup') {
                 blockedText = '收尾中';
+            } else if (guard.mode === 'maintenance') {
+                blockedText = '家長維修中';
             } else if (state.totalDuration > guard.allowanceSec + 30) {
                 blockedText = `本輪只剩 ${Math.floor(guard.allowanceSec / 60)} 分`;
             }
@@ -1833,7 +1835,8 @@ document.addEventListener('DOMContentLoaded', function() {
             dom.userSettingsBtn.addEventListener('click', () => {
                 // 休息／線上課／收尾／計時中不能換身份（換成家長模式會停用所有防堵）
                 const guard = state.guard && state.guard.active ? state.guard : null;
-                if (guard && guard.mode !== 'idle' && guard.mode !== 'untimed') {
+                // Parent maintenance is password-gated, so switching is allowed then.
+                if (guard && !['idle', 'untimed', 'maintenance'].includes(guard.mode)) {
                     showToast('現在不能切換身份（休息、上課或計時中）');
                     return;
                 }

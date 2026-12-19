@@ -169,6 +169,9 @@
         window.api.send('rest-action', 'resume');
     });
     btnClass.addEventListener('click', () => window.api.send('rest-action', 'class'));
+    const btnParent = el('btn-parent');
+    btnParent.classList.toggle('hidden', !isPrimary);
+    btnParent.addEventListener('click', () => window.api.send('rest-action', 'parent'));
     btnScreenOff.addEventListener('click', () => window.api.send('rest-action', 'screen-off'));
     btnMusic.addEventListener('click', () => window.api.send('rest-action', 'music'));
     el('btn-media-prev').addEventListener('click', () => window.api.send('rest-action', 'media-prev'));

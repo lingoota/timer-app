@@ -72,7 +72,10 @@ document.addEventListener('DOMContentLoaded', function() {
             return;
         }
         let text = '';
-        if (snap.mode === 'rest' && snap.musicBreakRemainingSec > 0) {
+        if (snap.mode === 'maintenance') {
+            const d = new Date(snap.maintEndAt);
+            text = `🔧 家長維修中：不計時、不休息（${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 自動結束，系統匣選單可以提早結束）`;
+        } else if (snap.mode === 'rest' && snap.musicBreakRemainingSec > 0) {
             text = `🎧 設定音樂中，${snap.musicBreakRemainingSec} 秒後回到休息畫面（休息還有 ${mmss(snap.restRemainingSec)}）`;
         } else if (snap.mode === 'rest' && snap.restDone) {
             text = '✅ 休息結束，按休息畫面上的「繼續使用」就可以開始';
@@ -177,6 +180,24 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
+    // ---------- parent password (lib/parent-lock.js) ----------
+    // Main keeps the hash; this side only moves the record to and from Firebase.
+    window.api.on('parent-lock-upload', (record) => {
+        if (!window.setParentLock || !record) return;
+        window.setParentLock(record)
+            .then(() => window.api.send('parent-lock-uploaded', record.updatedAt))
+            .catch((e) => console.error('parent password upload failed (retried later):', e));
+    });
+    async function pullParentLock() {
+        if (!window.getParentLock) return;
+        try {
+            const rec = await window.getParentLock();
+            if (rec) window.api.send('parent-lock-remote', rec);
+        } catch (e) {
+            console.error('parent password read failed:', e);
+        }
+    }
+
     async function pullRemoteRest() {
         const userId = USER_IDS[identity()];
         if (!userId || !window.getRestEndAt) return;
@@ -193,6 +214,11 @@ document.addEventListener('DOMContentLoaded', function() {
         renderStatusLine(snap);
     });
     pullRemoteRest();
-    // Retry records that failed to write (offline, Firebase not ready yet).
-    setInterval(() => window.api.send('guard-ready'), 5 * 60 * 1000);
+    pullParentLock();
+    // Retry records that failed to write (offline, Firebase not ready yet); also picks up a
+    // password changed on the other PC.
+    setInterval(() => {
+        window.api.send('guard-ready');
+        pullParentLock();
+    }, 5 * 60 * 1000);
 });
