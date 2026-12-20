@@ -100,6 +100,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (r.flags && r.flags.includes('started-during-rest')) notes.push('休息中開始');
                 if (r.flags && r.flags.includes('switched-from-timer')) notes.push('從計時切換');
                 if (r.flags && r.flags.includes('chained')) notes.push('接續上一段');
+                if (r.flags && r.flags.includes('parent-corrected')) notes.push('誤判，已更正為線上課');
+                if (r.flags && r.flags.includes('mic-not-seen')) notes.push('沒偵測到麥克風（不影響）');
                 if (r.flags && r.flags.includes('verify-failed')) {
                     icon = '🚫';
                     cls = 'log-gap';
@@ -130,6 +132,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     cls = 'log-gap';
                 } else if (r.flags && r.flags.includes('parent-password')) {
                     icon = '🔑';
+                } else if (r.flags && r.flags.includes('update-failed')) {
+                    icon = '⚠️';
+                    cls = 'log-gap';
+                    const d = r.detail || {};
+                    if (d.to) notes.push(`v${d.to}，第 ${d.fails || 1} 次`);
+                    if (d.retryAt) notes.push(`${new Date(d.retryAt).toTimeString().slice(0, 5)} 後再試`);
+                } else if (r.flags && r.flags.includes('mini-stray')) {
+                    icon = '🧹';
                 } else if (r.flags && r.flags.includes('class-start')) {
                     icon = '📘';
                     if (r.flags.includes('started-during-rest')) notes.push('休息中開始');

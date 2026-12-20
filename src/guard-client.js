@@ -83,7 +83,7 @@ document.addEventListener('DOMContentLoaded', function() {
             text = `😴 休息中，還有 ${mmss(snap.restRemainingSec)}`;
         } else if (snap.mode === 'class' && snap.classVerifyFailing) {
             const f = snap.classVerifyFailing;
-            const what = f.why === 'no-mic' ? '沒偵測到瀏覽器在用麥克風' : f.why === 'not-browser' ? '最前面的視窗不是上課的瀏覽器' : '最前面的頁面不是 Engoo';
+            const what = f.why === 'no-mic' ? '沒偵測到瀏覽器在用麥克風' : f.why === 'not-browser' ? '最前面的視窗不是上課的瀏覽器或筆記' : '最前面的頁面不是 Engoo';
             text = `⚠️ ${what}，再 ${Math.max(0, f.limitSec - f.sinceSec)} 秒會結束線上課`;
         } else if (snap.mode === 'class') {
             text = '📘 線上課中：不計時、不提醒，下課後休息 5 分鐘';

@@ -9,6 +9,8 @@ const watchdog = require('./lib/watchdog');
 const { DisplayProbe } = require('./lib/display-probe');
 const music = require('./lib/music');
 const { UpdateManager } = require('./lib/updater');
+const { UpdateAttempt } = require('./lib/update-attempt');
+const fileLog = require('./lib/file-log');
 const { ExtBridge } = require('./lib/ext-bridge');
 const { Maintenance } = require('./lib/maintenance');
 
@@ -671,8 +673,18 @@ function registerGlobalShortcuts() {
   console.log('全局快捷鍵已註冊');
 }
 
+// An update is being installed: a watchdog launch must not start the old exe in the
+// installer's way (lib/update-attempt.js). Checked before taking the single-instance lock.
+const updateAttempt = new UpdateAttempt(app.getPath('userData'));
+const watchdogHeld = process.argv.includes(watchdog.WATCHDOG_ARG) && updateAttempt.holding();
+if (watchdogHeld) {
+  fileLog.appendNow(app.getPath('userData'), 'watchdog launch skipped: update install in progress');
+  app.exit(0);
+}
+
 // 單一實例鎖定：防止重複開啟
-const gotTheLock = app.requestSingleInstanceLock();
+const gotTheLock = !watchdogHeld && app.requestSingleInstanceLock();
+if (gotTheLock) fileLog.install(app.getPath('userData'));
 if (!gotTheLock) {
   // 已有實例在運行，退出新實例
   app.quit();
@@ -694,6 +706,7 @@ app.whenReady().then(() => {
   // A duplicate instance (e.g. launched by the watchdog) must not touch the guard file.
   if (!gotTheLock) return;
   setupGuard();
+  reportUpdateAttempt();
   maintenance = new Maintenance({
     appRoot: __dirname,
     userDataPath: app.getPath('userData'),
@@ -727,7 +740,13 @@ app.whenReady().then(() => {
       if (guard) guard.markExit('update');
       restWindows.hide();
     },
+    canAutoInstall: (now) => updateAttempt.autoInstallAllowed(now),
+    onInstallStart: (version) => {
+      console.log(`installing update ${app.getVersion()} -> ${version}`);
+      updateAttempt.begin(app.getVersion(), version);
+    },
   }).init();
+  setInterval(closeStrayMini, 5000);
 
   // Check 5 s after start (not during startup), then hourly inside UpdateManager.
   setTimeout(() => updater.check(), 5000);
@@ -1360,6 +1379,50 @@ function setupGuard() {
   currentUserIdentity = guard.state.identity;
   guard.recoverAfterStart();
   guard.start();
+}
+
+// After an automatic install: log a failed one where the parent sees it (daily log). The exe
+// path tells a per-user install (AppData) from a per-machine one (Program Files, needs UAC).
+function reportUpdateAttempt() {
+  const res = updateAttempt.checkOnStart(app.getVersion());
+  if (res.result === 'none') return;
+  console.log('update attempt:', JSON.stringify(res));
+  if (res.result !== 'failed' || !guard) return;
+  const now = Date.now();
+  guard.pushRecord({
+    kind: 'event', type: '自動更新沒有裝成功', startAt: now, endAt: now, duration: 0, counted: false,
+    flags: ['update-failed'],
+    detail: {
+      from: res.from, to: res.to, fails: res.fails,
+      retryAt: new Date(res.blockedUntil).toISOString(), exe: process.execPath,
+    },
+  });
+}
+
+// Self-heal: a timer mini window must not outlive its timer. 2026-12-19 a kid PC showed a
+// mini window with the page's default text (user1 name + 25:00) whose buttons did nothing, with no
+// timer running; the cause is unknown (no log then). Two checks in a row (~10 s) so normal
+// start / stop transitions are never touched.
+let strayMiniChecks = 0;
+function closeStrayMini() {
+  if (!miniWindow || miniWindow.isDestroyed() || miniGuardMode || timerState.isRunning) {
+    strayMiniChecks = 0;
+    return;
+  }
+  if (++strayMiniChecks < 2) return;
+  strayMiniChecks = 0;
+  const visible = miniWindow.isVisible();
+  console.warn(`stray mini window closed (visible=${visible}, pinned=${miniPinned})`);
+  closeMiniWindow();
+  isMinimized = false;
+  sendToMain('timer-restored');
+  if (visible && guard) {
+    const now = Date.now();
+    guard.pushRecord({
+      kind: 'event', type: '小計時器殘留，已自動關閉', startAt: now, endAt: now, duration: 0, counted: false,
+      flags: ['mini-stray'],
+    });
+  }
 }
 
 // Keep the watchdog task in line with the identity: kids get it, parents do not.
