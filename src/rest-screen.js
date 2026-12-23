@@ -15,6 +15,7 @@
     const btnWrapup = el('btn-wrapup');
     const btnResume = el('btn-resume');
     const btnClass = el('btn-class');
+    const btnDict = el('btn-dict');
     const btnScreenOff = el('btn-screen-off');
     const btnMusic = el('btn-music');
     const slideControls = el('slide-controls');
@@ -121,6 +122,14 @@
         countdown.textContent = mmss(snap.restRemainingSec);
         btnResume.classList.toggle('hidden', !snap.restDone);
         countdown.classList.toggle('hidden', !!snap.restDone);
+        // Dictionary: pauses the rest; it resumes afterwards with the lookup time added.
+        const dg = snap.dictGate;
+        if (btnDict && dg) {
+            btnDict.disabled = !dg.ok;
+            btnDict.textContent = dg.ok
+                ? `📖 查單字（今天還有 ${Math.floor(dg.leftSec / 60)} 分，查完休息會加回去）`
+                : (dg.reason === 'limit' ? '📖 今天查單字的時間用完了' : '📖 查單字（現在不能用）');
+        }
         if (snap.restDone) {
             headline.textContent = '✅ 休息結束了';
             sub.textContent = '要用電腦的時候，按下面的按鈕就可以繼續';
@@ -169,6 +178,7 @@
         window.api.send('rest-action', 'resume');
     });
     btnClass.addEventListener('click', () => window.api.send('rest-action', 'class'));
+    if (btnDict) btnDict.addEventListener('click', () => window.api.send('rest-action', 'dict'));
     const btnParent = el('btn-parent');
     btnParent.classList.toggle('hidden', !isPrimary);
     btnParent.addEventListener('click', () => window.api.send('rest-action', 'parent'));

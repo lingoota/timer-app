@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>📖 查單字</title>
+<style>
+  html, body { margin: 0; height: 52px; overflow: hidden; font-family: "Microsoft JhengHei", sans-serif; background: #2f3b52; color: #fff; }
+  .bar { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px; box-sizing: border-box; }
+  button { font: inherit; font-size: 15px; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; background: #4a5a7a; color: #fff; }
+  button.on { background: #6c8cd5; }
+  #end { margin-left: auto; background: #c0504d; }
+  #left { font-size: 15px; opacity: .9; min-width: 150px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button data-site="oxford" class="on">牛津</button>
+  <button data-site="cambridge">劍橋</button>
+  <button data-site="google">Google 翻譯</button>
+  <span id="left"></span>
+  <button id="end">結束查單字</button>
+</div>
+<script>
+  const btns = document.querySelectorAll('button[data-site]');
+  btns.forEach(b => b.addEventListener('click', () => {
+    btns.forEach(x => x.classList.toggle('on', x === b));
+    window.api.send('dict-go', b.dataset.site);
+  }));
+  document.getElementById('end').addEventListener('click', () => window.api.send('guard-end-dict'));
+  const left = document.getElementById('left');
+  window.api.on('dict-state', (snap) => {
+    if (!snap || snap.mode !== 'dict') return;
+    const sec = Math.max(0, Math.ceil((snap.dictEndAt - snap.now) / 1000));
+    left.textContent = `剩 ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}` + (snap.dictAway ? '（視窗不在最前面）' : '');
+  });
+</script>
+</body>
+</html>

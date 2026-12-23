@@ -27,8 +27,36 @@ document.addEventListener('DOMContentLoaded', function() {
         state.guard = snap;
         if (window.appCheckStartButtonState) window.appCheckStartButtonState();
         renderClassButton(snap);
+        renderDictButton(snap);
         renderStatusLine(snap);
     });
+
+    // ---------- dictionary button (lib/dict-window.js, guard.startDict) ----------
+    const dictBtn = document.getElementById('dict-mode-btn');
+    function renderDictButton(snap) {
+        if (!dictBtn) return;
+        const isChild = snap && snap.active;
+        dictBtn.style.display = isChild ? '' : 'none';
+        if (!isChild || !snap.dictGate) return;
+        const g = snap.dictGate;
+        if (snap.mode === 'dict') {
+            dictBtn.disabled = false;
+            dictBtn.textContent = '📖 結束查單字';
+        } else if (!g.ok) {
+            dictBtn.disabled = true;
+            dictBtn.textContent = g.reason === 'limit' ? '📖 今天查單字的時間用完了' : '📖 查單字（計時中請直接用瀏覽器）';
+        } else {
+            dictBtn.disabled = false;
+            dictBtn.textContent = `📖 查單字（今天還有 ${Math.floor(g.leftSec / 60)} 分）`;
+        }
+    }
+    if (dictBtn) {
+        dictBtn.addEventListener('click', () => {
+            const snap = state.guard;
+            if (!snap || !snap.active) return;
+            window.api.send(snap.mode === 'dict' ? 'guard-end-dict' : 'guard-start-dict');
+        });
+    }
 
     // Why the class button does nothing right now (lesson slots, daily limit), or null.
     function classGateText(gate) {
@@ -87,6 +115,8 @@ document.addEventListener('DOMContentLoaded', function() {
             text = `⚠️ ${what}，再 ${Math.max(0, f.limitSec - f.sinceSec)} 秒會結束線上課`;
         } else if (snap.mode === 'class') {
             text = '📘 線上課中：不計時、不提醒，下課後休息 5 分鐘';
+        } else if (snap.mode === 'dict') {
+            text = `📖 查單字中，剩 ${mmss(Math.ceil((snap.dictEndAt - snap.now) / 1000))}（算使用時間；視窗離開最前面 1 分鐘就結束）`;
         } else if (snap.mode === 'wrapup') {
             text = `⏳ 收尾中，剩 ${mmss(Math.ceil((snap.wrapupEndAt - snap.now) / 1000))}`;
         } else if (snap.roundUsedSec >= 60) {
@@ -211,6 +241,7 @@ document.addEventListener('DOMContentLoaded', function() {
         state.guard = snap;
         if (window.appCheckStartButtonState) window.appCheckStartButtonState();
         renderClassButton(snap);
+        renderDictButton(snap);
         renderStatusLine(snap);
     });
     pullRemoteRest();

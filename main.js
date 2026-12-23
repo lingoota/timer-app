@@ -13,6 +13,7 @@ const { UpdateAttempt } = require('./lib/update-attempt');
 const fileLog = require('./lib/file-log');
 const { ExtBridge } = require('./lib/ext-bridge');
 const { Maintenance } = require('./lib/maintenance');
+const { DictWindow } = require('./lib/dict-window');
 
 // Browser extension folder. Packaged: copied by build.extraResources, outside app.asar so
 // Chrome can load it, and replaced on every auto-update (that is how the extension updates).
@@ -58,6 +59,8 @@ const displayProbe = new DisplayProbe(); // "a video is visibly playing" signal 
 // Music controls on the rest overlay; the helper only runs while the overlay is up.
 const mediaController = new music.MediaController((info) => restWindows.sendMedia(info));
 let guard = null;
+// Closing the dictionary window by hand ends the lookup (lib/dict-window.js).
+const dictWindow = new DictWindow({ onClosedByUser: () => { if (guard) guard.endDict('manual'); } });
 let lastTrayMaint = null;
 
 // === 主進程計時器（source of truth，不被 Chromium 節流） ===
@@ -1185,6 +1188,9 @@ function setupIpcHandlers() {
   ipcMain.on('guard-start-class', () => guard.startClass());
   ipcMain.on('guard-end-class', () => guard.endClass('manual'));
   ipcMain.on('guard-start-wrapup', () => guard.startWrapup());
+  ipcMain.on('guard-start-dict', () => guard.startDict());
+  ipcMain.on('guard-end-dict', () => guard.endDict('manual'));
+  ipcMain.on('dict-go', (event, site) => dictWindow.go(site));
   ipcMain.on('guard-record-ack', (event, id) => guard.ackRecord(id));
   ipcMain.handle('guard-get-state', () => guard.snapshot());
   // Renderer (re)loaded: flush records that were queued while it was not listening.
@@ -1201,6 +1207,7 @@ function setupIpcHandlers() {
   // Buttons on the full-screen rest overlay
   ipcMain.on('rest-action', (event, action) => {
     if (action === 'class') guard.startClass();
+    else if (action === 'dict') guard.startDict();
     else if (action === 'wrapup') guard.startWrapup();
     else if (action === 'screen-off') turnOffScreen();
     else if (action === 'music') guard.startMusicBreak();
@@ -1335,7 +1342,11 @@ function setupGuard() {
       if (m !== lastTrayMaint) { lastTrayMaint = m; rebuildTrayMenu(); }
       sendToMain('guard-state', snap);
       restWindows.send(snap);
+      dictWindow.sendState(snap);
     },
+    openDict: () => dictWindow.open(),
+    closeDict: () => dictWindow.close(),
+    getDictFocused: () => dictWindow.isFocused(),
     emitRecord: (rec) => sendToMain('guard-record', rec),
     onRestChanged: (ms) => sendToMain('guard-rest-sync', ms),
     onRestEnded: () => sendToMain('guard-rest-ended'),

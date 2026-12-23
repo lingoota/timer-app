@@ -85,6 +85,15 @@ document.addEventListener('DOMContentLoaded', function() {
             case 'wrapup':
                 icon = '⏳';
                 break;
+            case 'dict':
+                icon = '📖';
+                if (r.flags && r.flags.includes('started-during-rest')) {
+                    const left = r.detail && typeof r.detail.restLeftSec === 'number' ? r.detail.restLeftSec : 0;
+                    notes.push(left > 0 ? `休息中查（休息還剩 ${fmtDuration(left)}，查完補回＋加上這段）` : '休息結束後查');
+                }
+                if (r.endReason === 'away') notes.push('視窗離開最前面，自動結束');
+                if (r.endReason === 'limit') notes.push('今天的查單字時間用完');
+                break;
             case 'music':
                 // rest overlay stepped aside 60 s to open a music app (not counted)
                 icon = '🎧';
@@ -102,6 +111,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (r.flags && r.flags.includes('chained')) notes.push('接續上一段');
                 if (r.flags && r.flags.includes('parent-corrected')) notes.push('誤判，已更正為線上課');
                 if (r.flags && r.flags.includes('mic-not-seen')) notes.push('沒偵測到麥克風（不影響）');
+                if (r.flags && r.flags.includes('off-topic')) {
+                    const off = (r.detail && r.detail.offTopic) || {};
+                    notes.push(`開了不相關的網頁 ${fmtDuration(off.sec || 0)}`);
+                }
                 if (r.flags && r.flags.includes('verify-failed')) {
                     icon = '🚫';
                     cls = 'log-gap';
@@ -138,6 +151,14 @@ document.addEventListener('DOMContentLoaded', function() {
                     const d = r.detail || {};
                     if (d.to) notes.push(`v${d.to}，第 ${d.fails || 1} 次`);
                     if (d.retryAt) notes.push(`${new Date(d.retryAt).toTimeString().slice(0, 5)} 後再試`);
+                } else if (r.flags && r.flags.includes('dict-start')) {
+                    icon = '📖';
+                    if (r.flags.includes('started-during-rest')) notes.push('休息中開始');
+                } else if (r.flags && r.flags.includes('class-off-topic')) {
+                    icon = '📙';
+                    cls = 'log-gap';
+                    const t = (r.detail && r.detail.titles) || [];
+                    if (t.length) notes.push(t.slice(0, 3).map(x => x.slice(0, 40)).join('；'));
                 } else if (r.flags && r.flags.includes('mini-stray')) {
                     icon = '🧹';
                 } else if (r.flags && r.flags.includes('class-start')) {
